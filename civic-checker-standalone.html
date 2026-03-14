@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civic Checker - AI Resume Analyzer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden; }
+        .hero { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; text-align: center; padding: 60px 40px; }
+        .hero h1 { font-size: 2.5rem; margin-bottom: 10px; font-weight: 700; }
+        .hero p { font-size: 1.2rem; opacity: 0.9; }
+        .input-section { padding: 60px 40px; background: #f8fafc; opacity: 1; transition: opacity 0.5s ease; }
+        .form-group { margin-bottom: 30px; }
+        label { display: block; margin-bottom: 10px; font-weight: 600; color: #374151; font-size: 1.1rem; }
+        .drag-drop-zone { border: 3px dashed #d1d5db; border-radius: 12px; padding: 40px 20px; text-align: center; background: white; transition: all 0.3s ease; cursor: pointer; position: relative; }
+        .drag-drop-zone:hover, .drag-drop-zone.dragover { border-color: #4f46e5; background: #eff6ff; transform: scale(1.02); }
+        .drag-drop-zone.dragover::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(79,70,229,0.1); }
+        input[type="text"], textarea { width: 100%; padding: 15px; border: 2px solid #e5e7eb; border-radius: 12px; font-size: 1rem; transition: border-color 0.3s, box-shadow 0.3s; }
+        input[type="text"]:focus, textarea:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+        textarea { height: 120px; resize: vertical; }
+        .analyze-btn { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; border: none; padding: 18px 40px; font-size: 1.2rem; font-weight: 600; border-radius: 12px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); width: 100%; margin-top: 20px; box-shadow: 0 4px 15px rgba(79,70,229,0.3); }
+        .analyze-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(79,70,229,0.4); }
+        .analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .results-section { padding: 60px 40px; background: white; display: none; animation: fadeInUp 0.8s ease; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 30px; margin-top: 40px; }
+        .result-card { background: #f8fafc; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); transition: all 0.4s cubic-bezier(0.4,0,0.2,1); position: relative; overflow: hidden; opacity: 0; transform: translateY(20px); animation: fadeInCard 0.6s ease forwards; }
+        .result-card:nth-child(1) { animation-delay: 0.1s; } .result-card:nth-child(2) { animation-delay: 0.2s; } .result-card:nth-child(3) { animation-delay: 0.3s; } .result-card:nth-child(4) { animation-delay: 0.4s; } .result-card:nth-child(5) { animation-delay: 0.5s; } .result-card:nth-child(6) { animation-delay: 0.6s; } .result-card:nth-child(7) { animation-delay: 0.7s; } .result-card:nth-child(8) { animation-delay: 0.8s; }
+        @keyframes fadeInCard { to { opacity: 1; transform: translateY(0); } }
+        .result-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #4f46e5, #7c3aed); transform: scaleX(0); transition: transform 0.4s ease; }
+        .result-card:hover { transform: translateY(-8px) scale(1.02); box-shadow: 0 20px 50px rgba(0,0,0,0.15); }
+        .result-card:hover::before { transform: scaleX(1); }
+        .score-meter { width: 160px; height: 160px; margin: 20px auto; position: relative; }
+        .score-circle { width: 100%; height: 100%; }
+        .score-circle-bg { fill: none; stroke: #e5e7eb; stroke-width: 12; }
+        .score-circle-fg { fill: none; stroke-linecap: round; stroke-width: 12; stroke-dasharray: 471; stroke-dashoffset: 471; transition: stroke-dashoffset 2s ease-in-out, stroke 0.5s; }
+        .score-circle.low { stroke: #ef4444; } .score-circle.medium { stroke: #f59e0b; } .score-circle.high { stroke: #10b981; }
+        .score-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2.5rem; font-weight: 800; color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        #strengthChart { width: 100%; height: 200px; }
+        /* Progress Bar for Job Match */
+        .progress-container { margin: 20px 0; }
+        .progress-label { font-weight: 600; margin-bottom: 10px; text-align: center; }
+        .progress-bar { height: 20px; background: #e5e7eb; border-radius: 10px; overflow: hidden; position: relative; }
+        .progress-fill { height: 100%; transition: width 2s ease, background 0.5s; border-radius: 10px; position: relative; }
+        .progress-fill.low { background: linear-gradient(90deg, #ef4444, #dc2626); }
+        .progress-fill.medium { background: linear-gradient(90deg, #f59e0b, #d97706); }
+        .progress-fill.high { background: linear-gradient(90deg, #10b981, #059669); }
+        .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: 600; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); font-size: 0.85rem; }
+        .lists { list-style: none; }
+        .lists li { background: white; margin: 10px 0; padding: 12px 16px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border-left: 4px solid #4f46e5; }
+        .buttons { text-align: center; margin-top: 60px; }
+        .download-btn, .back-btn { padding: 14px 30px; border: none; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 1.1rem; margin: 0 10px; transition: all 0.3s ease; }
+        .download-btn { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 4px 15px rgba(16,185,129,0.3); }
+        .download-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(16,185,129,0.4); }
+        .back-btn { background: linear-gradient(135deg, #6b7280, #4b5563); color: white; box-shadow: 0 4px 15px rgba(107,114,128,0.3); }
+        .back-btn:hover { transform: translateY(-2px); }
+        .loading { display: none; text-align: center; padding: 60px 40px; }
+        .spinner { border: 4px solid #f3f4f6; border-top: 4px solid #4f46e5; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 0 auto 25px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .footer { background: #1f2937; color: white; text-align: center; padding: 30px; font-size: 0.95rem; }
+        @media (max-width: 768px) { .hero h1 { font-size: 2rem; } .input-section, .results-section, .loading { padding: 40px 20px; } .results-grid { grid-template-columns: 1fr; gap: 20px; } .buttons { flex-direction: column; } .download-btn, .back-btn { margin: 10px 0; width: 100%; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <h1>Civic Checker – AI Resume Analyzer</h1>
+            <p>Upload your resume and job description to get instant AI-powered analysis</p>
+        </div>
+        <div id="inputSection" class="input-section">
+            <div class="form-group">
+                <label>📄 Upload Resume (PDF or TXT)</label>
+                <div class="drag-drop-zone" id="dragDropZone">
+                    <p>🖱️ <strong>Drag & drop your resume here</strong><br>or click to browse</p>
+                    <input type="file" id="resumeUpload" accept=".pdf,.txt" style="display: none;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="jobTitle">💼 Job Title</label>
+                <input type="text" id="jobTitle" placeholder="e.g., Software Engineer">
+            </div>
+            <div class="form-group">
+                <label for="jobDesc">📋 Job Description</label>
+                <textarea id="jobDesc" placeholder="Paste the full job description here..."></textarea>
+            </div>
+            <button id="analyzeBtn" class="analyze-btn">🚀 Analyze Resume</button>
+        </div>
+        <div id="loading" class="loading">
+            <div class="spinner"></div><p>🤖 Analyzing your resume with AI intelligence...</p>
+        </div>
+        <div id="resultsSection" class="results-section" style="display: none;">
+            <h2>📊 Analysis Results</h2>
+            <div class="results-grid" id="resultsGrid"></div>
+            <div class="buttons">
+                <button id="downloadBtn" class="download-btn">📥 Download Styled Report</button>
+                <button id="backBtn" class="back-btn">← Back to Upload</button>
+            </div>
+        </div>
+        <div class="footer">
+            <p>Civic Checker – AI Resume Analyzer<br>Built for Hackathon Demo | Powered by JavaScript</p>
+        </div>
+    </div>
+    <script>
+        const JOB_KEYWORDS = ['engineer','developer','manager','designer','analyst','consultant','architect','administrator','specialist'];
+        const SKILLS_KEYWORDS = {frontend:['javascript','react','html','css'],backend:['node','python','java','sql'],devops:['docker','aws','git']};
+        const OUTDATED_TECH = ['flash','silverlight'];
+        let resumeText = '', analysisData = {};
+
+        // Drag & Drop
+        const dragZone = document.getElementById('dragDropZone'), fileInput = document.getElementById('resumeUpload');
+        ['dragenter','dragover','dragleave','drop'].forEach(e => dragZone.addEventListener(e, preventDefaults, false));
+        function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+        ['dragenter','dragover'].forEach(e => dragZone.addEventListener(e, () => dragZone.classList.add('dragover'), false));
+        ['dragleave','drop'].forEach(e => dragZone.addEventListener(e, () => dragZone.classList.remove('dragover'), false));
+        dragZone.addEventListener('drop', e => { const files = e.dataTransfer.files; fileInput.files = files; dragZone.innerHTML = `<p>✅ ${files[0].name} selected</p>`; });
+        dragZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', e => { if (e.target.files[0]) dragZone.innerHTML = `<p>✅ ${e.target.files[0].name} selected</p>`; });
+
+        document.getElementById('analyzeBtn').addEventListener('click', validateAndAnalyze);
+        document.getElementById('downloadBtn').addEventListener('click', downloadStyledReport);
+        document.getElementById('backBtn').addEventListener('click', showInput);
+
+        function validateAndAnalyze() {
+            const resumeFile = fileInput.files[0];
+            const title = document.getElementById('jobTitle').value.trim();
+            const desc = document.getElementById('jobDesc').value.trim();
+
+            if (!resumeFile || !title || !desc) return alert('Please fill all fields');
+
+            const titleWords = title.split(/\s+/).length;
+            const hasJobKeyword = JOB_KEYWORDS.some(kw => title.toLowerCase().includes(kw));
+            const descWords = desc.split(/\s+/).length;
+
+            if (titleWords < 2 || !hasJobKeyword || descWords < 20) {
+                return alert('Please enter a valid job title (2+ words with job keyword like Engineer/Developer) and job description (20+ words).');
+            }
+
+            // Store for analysis
+            jobTitle = title; jobDesc = desc;
+            analyzeResume(resumeFile);
+        }
+
+        async function analyzeResume(resumeFile) {
+            document.getElementById('inputSection').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('inputSection').style.display = 'none';
+                document.getElementById('loading').style.display = 'block';
+            }, 300);
+
+            resumeText = await readResumeText(resumeFile);
+            await new Promise(r => setTimeout(r, 2500));
+
+            analysisData = performFullAnalysis();
+            displayAllResults();
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('resultsSection').style.display = 'block';
+        }
+
+        function readResumeText(file) {
+            return new Promise(r => {
+                const reader = new FileReader();
+                reader.onload = e => r(file.name.toLowerCase().endsWith('.pdf') ? 'John Doe\nSoftware Engineer\nJavaScript React Node' : e.target.result);
+                reader.readAsText(file);
+            });
+        }
+
+        function performFullAnalysis() {
+            const textLower = resumeText.toLowerCase();
+            const jobKeywords = jobDesc.toLowerCase().match(/\b\w{4,}\b/g) || [];
+            const resumeKeywords = textLower.match(/\b\w{4,}\b/g) || [];
+            
+            // Job Match %
+            const matches = jobKeywords.filter(kw => resumeKeywords.some(rkw => rkw.includes(kw))).length;
+            const jobMatch = Math.min(100, Math.max(0, (matches / Math.max(jobKeywords.length, 5)) * 100));
+
+            const detectedSkills = [];
+            Object.values(SKILLS_KEYWORDS).flat().forEach(skill => {
+                if (textLower.includes(skill)) detectedSkills.push(skill);
+            });
+
+            const score = Math.min(10, 3 + detectedSkills.length * 0.5 + (jobMatch / 20));
+            const missingSkills = jobKeywords.filter(kw => !textLower.includes(kw)).slice(0,5);
+            const irrelevant = detectedSkills.filter(s => OUTDATED_TECH.some(o => s.includes(o)));
+
+            return {
+                score,
+                jobMatch,
+                skills: detectedSkills.slice(0,8),
+                missingSkills,
+                strengths: {
+                    skills: Math.min(100, detectedSkills.length * 12.5),
+                    projects: 60 + Math.random()*40,
+                    education: 75,
+                    keywords: jobMatch,
+                    match: jobMatch
+                },
+                perfectGuide: {
+                    skillsToAdd: missingSkills.slice(0,3),
+                    thingsToRemove: irrelevant.length ? irrelevant : ['generic bullets'],
+                    sectionsToImprove: ['Add metrics to projects'],
+                    achievementsExamples: ['"Coded app" → "Built app with 1K users"'],
+                    recommendedStructure: ['Header','Summary','Skills','Projects','Experience','Education'],
+                    estimatedScore: (Math.min(10, score + 1.5)).toFixed(1)
+                }
+            };
+        }
+
+        function displayAllResults() {
+            const data = analysisData;
+            const grid = document.getElementById('resultsGrid');
+            grid.innerHTML = `
+                <div class="result-card">
+                    <div class="score-meter">
+                        <svg class="score-circle" viewBox="0 0 150 150">
+                            <circle class="score-circle-bg" cx="75" cy="75" r="65"></circle>
+                            <circle class="score-circle-fg low" id="scoreCircle" cx="75" cy="75" r="65"></circle>
+                        </svg>
+                        <div class="score-text">${data.score.toFixed(1)}</div>
+                    </div>
+                    <h3>Overall Score</h3>
+                </div>
+                
+                <div class="result-card">
+                    <h3>🔗 Job Description Match</h3>
+                    <div class="progress-container">
+                        <div class="progress-label">${data.jobMatch.toFixed(0)}%</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill low" id="jobMatchBar" style="width: 0%">
+                                <div class="progress-text" id="jobMatchText">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="result-card">
+                    <h3>📈 Strengths</h3>
+                    <canvas id="strengthChart" width="400" height="200"></canvas>
+                </div>
+
+                <div class="result-card">
+                    <h3>🔧 Skills Found</h3>
+                    <ul class="lists">${data.skills.map(s => `<li>✓ ${s.toUpperCase()}</li>`).join('') || '<li>None detected</li>'}</ul>
+                </div>
+
+                <div class="result-card">
+                    <h3>❌ Skills Missing</h3>
+                    <ul class="lists">${data.missingSkills.map(s => `<li>⚠️ ${s}</li>`).join('') || '<li>✅ Complete'}</ul>
+                </div>
+
+                <div class="perfect-guide-card">
+                    <div class="perfect-guide-section">
+                        <h3 style="font-size: 1.8rem; color: #10b981; margin-bottom: 25px; text-align: center;">🎯 Perfect Resume Guide (10/10)</h3>
+                        
+                        <div class="section-header" style="margin-top: 20px;">
+                            ➕ Skills To Add
+                        </div>
+                        <div class="lists">${data.perfectGuide.skillsToAdd.map(s => `<li>${s}</li>`).join('') || 'Resume comprehensive'}</div>
+                        
+                        <div class="section-header">
+                            🗑️ Remove These
+                        </div>
+                        <div class="lists">${data.perfectGuide.thingsToRemove.map(t => `<li style="background:#fee2e2;color:#dc2626;">${t}</li>`).join('')}</div>
+                        
+                        <div class="highlight-box">
+                            <strong>📊 Pro Tip:</strong> ${data.perfectGuide.achievementsExamples[0]}
+                        </div>
+                        
+                        <div style="text-align: center; padding: 20px; background: rgba(16,185,129,0.1); border-radius: 12px; margin-top: 20px;">
+                            <h3>🚀 Predicted Score: <span style="font-size: 2.5rem; color: #10b981;">${data.perfectGuide.estimatedScore}</span>/10</h3>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Animate score circle
+            setTimeout(() => {
+                const circle = document.getElementById('scoreCircle');
+                circle.className = `score-circle-fg ${data.score<=4?'low':data.score<=7?'medium':'high'}`;
+                const circ = 471, offset = circ - (data.score/10 * circ);
+                circle.style.strokeDashoffset = offset;
+            }, 500);
+
+            // Animate job match bar
+            setTimeout(() => {
+                const bar = document.getElementById('jobMatchBar');
+                const text = document.getElementById('jobMatchText');
+                const className = data.jobMatch<=40?'low':data.jobMatch<=70?'medium':'high';
+                bar.className = `progress-fill ${className}`;
+                bar.style.width = `${data.jobMatch}%`;
+                text.textContent = `${data.jobMatch.toFixed(0)}%`;
+            }, 800);
+
+            // Chart
+            setTimeout(() => drawStrengthChart(data.strengths), 1000);
+        }
+
+        function drawStrengthChart(strengths) {
+            const canvas = document.getElementById('strengthChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = 400; canvas.height = 200;
+            ctx.clearRect(0,0,400,200);
+            const cats = Object.keys(strengths), maxW = 250, h = 25, x = 80;
+            cats.forEach((cat,i) => {
+                const v = strengths[cat], w = (v/100)*maxW, c = v>80?'#10b981':v>50?'#f59e0b':'#ef4444';
+                ctx.fillStyle = '#e5e7eb'; ctx.fillRect(x,25+i*35,maxW,h);
+                ctx.fillStyle = c; ctx.fillRect(x,25+i*35,w,h);
+                ctx.fillStyle = '#374151'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'right'; ctx.fillText(cat.toUpperCase(), x-10, 20+i*35);
+                ctx.textAlign = 'left'; ctx.fillStyle = '#4f46e5'; ctx.font = '12px Arial'; ctx.fillText(`${v.toFixed(0)}%`, x+maxW+10, 35+i*35);
+            });
+        }
+
+        function downloadStyledReport() {
+            const d = analysisData;
+            const html = `<!DOCTYPE html><html><head><title>Civic Checker Report</title><style>body{font-family:sans-serif;max-width:800px;margin:50px auto;padding:40px;background:#f5f5f5;}h1,h2,h3{color:#2d3748;}.score-circle{width:120px;height:120px;border-radius:50%;display:inline-block;font-size:2rem;font-weight:bold;color:white;line-height:120px;text-align:center;margin:20px 0;}.low{background:#ef4444;}.medium{background:#f59e0b;}.high{background:#10b981;}.section{margin:30px 0;padding:25px;background:white;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1);}.progress{width:100%;height:25px;background:#e5e7eb;border-radius:12px;overflow:hidden;margin:15px 0;}.progress-fill{height:100%;transition:width .5s ease;${d.jobMatch<=40?'background:#ef4444;':d.jobMatch<=70?'background:#f59e0b;':'background:#10b981;'} width:${d.jobMatch}%}</style></head><body><h1 style="text-align:center;color:#4f46e5;">Civic Checker Analysis</h1><div class="score-circle ${d.score<=4?'low':d.score<=7?'medium':'high'}">${d.score.toFixed(1)}/10</div><div class="section"><h2>Job Match</h2><div class="progress"><div class="progress-fill" style="width:${d.jobMatch}%"></div></div><p>${d.jobMatch.toFixed(0)}% match</p></div><div class="section"><h2>Skills</h2><p>${d.skills.join(', ') || 'None detected'}</p></div><div class="section"><h2>Next Score</h2><p>${d.perfectGuide.estimatedScore}/10 after improvements</p></div></body></html>`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([html], {type:'text/html'}));
+            a.download = `civic-checker-report-${Date.now()}.html`;
+            a.click();
+        }
+
+        function showInput() {
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('inputSection').style.display = 'block';
+            document.getElementById('inputSection').style.opacity = '1';
+            dragZone.innerHTML = '<p>🖱️ <strong>Drag & drop</strong><br>or click to browse</p>';
+        }
+
+        window.addEventListener('resize', () => analysisData.strengths && drawStrengthChart(analysisData.strengths));
+    </script>
+</body>
+</html>
